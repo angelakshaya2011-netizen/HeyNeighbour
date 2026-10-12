@@ -915,12 +915,12 @@ const eventsData = [
     },
     {
         id: 87,
-        title: 'Diwali Festival de las Luces',
+        title: 'Diwali - Festival of Lights',
         culture: 'Indian',
-        date: 'November 2026',
+        date: 'November 8th, 2026 at 4 PM',
         location: 'Olimpo Salón de Eventos',
         description: 'Celebrate the Indian Festival of Lights with traditional food, dance performances, henna art, and spectacular lighting displays presented by the Indian expat community.',
-        imageUrl: 'https://lh3.googleusercontent.com/p/AF1QipMg6Qe9cyX8rIowGrzexahNMI4CMbeh-VUiyNW5=s3072-v1',
+        imageUrl: './images/diwali guadalajara 2026.jpeg',
         mapsUrl: 'https://www.google.com/maps/search/?api=1&query=Olimpo+salon+de+eventos+en+zapopan+guadalajara'
     },
     {
@@ -952,5 +952,15 @@ const eventsData = [
         description: 'A deeply significant UNESCO recognized cultural procession involving millions of people accompanying the image of the Virgin of Zapopan on an 8km pilgrimage.',
         imageUrl: 'https://commons.wikimedia.org/wiki/Special:FilePath/Catedral_de_costado_recibiendo_a_la_Virgen_de_Zapopan.jpg?width=600',
         mapsUrl: 'https://www.google.com/maps/search/?api=1&query=Basilica+de+Zapopan'
+    },
+    {
+        id: 91,
+        title: 'Dussehra',
+        culture: 'Indian',
+        date: 'October 17, 2026 (8 AM - 10 PM)',
+        location: 'Centro Cultural Las Aguilas',
+        description: 'Experience the beauty of this Indian festival ritual alongside cultural performances, Bengali food, and music that bring together friends, families, and the wider community.',
+        imageUrl: './images/Dusshera Guadalajara 2026.jpeg',
+        mapsUrl: 'https://maps.app.goo.gl/hDCjzY4qqhHqmNNh8'
     },
 ];

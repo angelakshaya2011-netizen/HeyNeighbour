@@ -1,4 +1,6 @@
 document.addEventListener("DOMContentLoaded", () => {
+
+    const isLocalDevelopment = ["localhost", "127.0.0.1", "::1"].includes(window.location.hostname);
     // Check for payment success on load
     const urlParams = new URLSearchParams(window.location.search);
     if (urlParams.get('payment') === 'success') {
@@ -16,7 +18,7 @@ document.addEventListener("DOMContentLoaded", () => {
         setTimeout(() => {
             alert("✨ Welcome to Premium! Your features are now unlocked.");
         }, 1000);
-    }
+    }    
 
     const grid = document.getElementById("places-grid");
     const filtersContainer = document.getElementById("category-filters");
@@ -740,7 +742,11 @@ document.addEventListener("DOMContentLoaded", () => {
 
             // Redirect based on selected plan
             if (selectedPlan === "monthly") {
-                window.location.href = "https://buy.stripe.com/14A3cudFkfdkdx66tqgA802";
+                if (isLocalDevelopment) {
+                    window.location.href = "http://localhost:8000?payment=success";
+                } else {
+                    window.location.href = "https://buy.stripe.com/14A3cudFkfdkdx66tqgA802";
+                }
             } else {
                 window.location.href = "https://buy.stripe.com/00w28q44KaX4dx6aJGgA801";
             }
