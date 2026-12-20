@@ -318,6 +318,22 @@ document.addEventListener("DOMContentLoaded", () => {
     const loginForm = document.getElementById("login-form");
     const welcomeHeading = document.getElementById("welcome-heading");
     const premiumFab = document.getElementById("premium-fab");
+    const hitsCounter = document.getElementById("hits-counter");
+    let hitRecorded = false;
+
+    function recordHit() {
+        if (hitRecorded) return;
+
+        const currentHits = Number.parseInt(localStorage.getItem("heyNeighborHits") || "0", 10);
+        const totalHits = Number.isFinite(currentHits) ? currentHits + 1 : 1;
+        localStorage.setItem("heyNeighborHits", String(totalHits));
+
+        if (hitsCounter) {
+            hitsCounter.textContent = `${totalHits.toLocaleString()} ${totalHits === 1 ? "hit" : "hits"}`;
+        }
+
+        hitRecorded = true;
+    }
 
     function initApp() {
         const savedUser = localStorage.getItem("heyNeighborUser");
@@ -327,6 +343,7 @@ document.addEventListener("DOMContentLoaded", () => {
             const userData = JSON.parse(savedUser);
             loginContainer.style.display = "none";
             appContainer.style.display = "block";
+            recordHit();
 
             // Personalized welcome - will be updated by UI translation
             welcomeHeading.innerHTML = `Hey ${userData.name}! <i class="uil uil-smile"></i>`;
@@ -535,7 +552,7 @@ document.addEventListener("DOMContentLoaded", () => {
     let currentExchangeRates = {};
     let baseCurrency = "USD";
     let targetCurrency = "MXN";
-    let liveUpdateInterval = null;
+    let exchangeRateRequestId = 0;
 
     const commonCurrencies = [
         "USD", "EUR", "GBP", "JPY", "CAD", "AUD", "MXN", "INR", "BRL", "CHF", "CNY", "HKD", "NZD", "SEK", "KRW", "SGD", "NOK", "TRY", "RUB", "ZAR", "THB", "MYR", "IDR", "PHP", "TWD", "DKK", "PLN", "AED", "SAR"
@@ -563,48 +580,55 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     async function fetchExchangeRate() {
+        const requestId = ++exchangeRateRequestId;
+        const requestedBaseCurrency = fromCurrencySelect.value;
+        const requestedTargetCurrency = toCurrencySelect.value;
+        baseCurrency = requestedBaseCurrency;
+        targetCurrency = requestedTargetCurrency;
+        if (baseSymbolDisplay) baseSymbolDisplay.textContent = baseCurrency;
+        if (targetSymbolDisplay) targetSymbolDisplay.textContent = targetCurrency;
+
         try {
             if (currentRateDisplay) currentRateDisplay.textContent = "Updating...";
+            if (converterResultDisplay) converterResultDisplay.textContent = "Updating...";
+            currentExchangeRates = {};
 
-            baseCurrency = fromCurrencySelect.value;
-            targetCurrency = toCurrencySelect.value;
-
-            if (baseCurrency === targetCurrency) {
-                const rate = 1.0;
-                currentExchangeRates = { [targetCurrency]: rate };
+            if (requestedBaseCurrency === requestedTargetCurrency) {
+                const rate = 1;
+                currentExchangeRates = { [requestedTargetCurrency]: rate };
                 if (currentRateDisplay) currentRateDisplay.textContent = rate.toFixed(4);
-                if (baseSymbolDisplay) baseSymbolDisplay.textContent = baseCurrency;
-                if (targetSymbolDisplay) targetSymbolDisplay.textContent = targetCurrency;
+                if (baseSymbolDisplay) baseSymbolDisplay.textContent = requestedBaseCurrency;
+                if (targetSymbolDisplay) targetSymbolDisplay.textContent = requestedTargetCurrency;
                 performConversion();
                 return;
             }
 
-            const proxyUrl = 'https://api.codetabs.com/v1/proxy?quest=';
-            // Append a cache-busting timestamp to ensure the proxy always fetches the latest rate
-            const googleFinanceUrl = `https://www.google.com/finance/quote/${baseCurrency}-${targetCurrency}?hl=en&_cb=${Date.now()}`;
-
-            const res = await fetch(proxyUrl + encodeURIComponent(googleFinanceUrl));
-            const htmlText = await res.text();
-
-            // Extract the rate exactly as it appears on Google Finance using the current HTML classes
-            const match = htmlText.match(/class="YMlKec fxKbKc"[^>]*>([^<]+)/);
-
-            if (match && match[1]) {
-                const rateStr = match[1].replace(/,/g, '');
-                const rate = parseFloat(rateStr);
-                currentExchangeRates = { [targetCurrency]: rate };
-
-                if (currentRateDisplay) currentRateDisplay.textContent = rate.toFixed(4);
-                if (baseSymbolDisplay) baseSymbolDisplay.textContent = baseCurrency;
-                if (targetSymbolDisplay) targetSymbolDisplay.textContent = targetCurrency;
-
-                performConversion();
-            } else {
-                throw new Error("Could not parse rate from Google Finance");
+            const response = await fetch(`https://open.er-api.com/v6/latest/${encodeURIComponent(requestedBaseCurrency)}`);
+            if (!response.ok) {
+                throw new Error(`Exchange-rate service returned ${response.status}`);
             }
+
+            const data = await response.json();
+            if (requestId !== exchangeRateRequestId) return;
+            if (data.result !== "success" || data.base_code !== requestedBaseCurrency || !data.rates ||
+                !Number.isFinite(data.rates[requestedTargetCurrency]) || data.rates[requestedTargetCurrency] <= 0) {
+                throw new Error(`No exchange rate available for ${requestedBaseCurrency}/${requestedTargetCurrency}`);
+            }
+
+            baseCurrency = requestedBaseCurrency;
+            targetCurrency = requestedTargetCurrency;
+            currentExchangeRates = data.rates;
+            if (currentRateDisplay) currentRateDisplay.textContent = data.rates[requestedTargetCurrency].toFixed(4);
+            if (baseSymbolDisplay) baseSymbolDisplay.textContent = baseCurrency;
+            if (targetSymbolDisplay) targetSymbolDisplay.textContent = targetCurrency;
+            performConversion();
         } catch (error) {
+            if (requestId !== exchangeRateRequestId) return;
+
             console.error("Could not fetch live exchange rate:", error);
-            if (currentRateDisplay) currentRateDisplay.textContent = "Error";
+            currentExchangeRates = {};
+            if (currentRateDisplay) currentRateDisplay.textContent = "Unavailable";
+            if (converterResultDisplay) converterResultDisplay.textContent = "Rate unavailable";
         }
     }
 
@@ -616,7 +640,7 @@ document.addEventListener("DOMContentLoaded", () => {
         }
 
         const rate = currentExchangeRates[targetCurrency];
-        if (rate) {
+        if (Number.isFinite(rate)) {
             const result = (amount * rate).toFixed(2);
             // Format with currency symbol if possible, or just code
             converterResultDisplay.textContent = `${result} ${targetCurrency}`;
@@ -632,15 +656,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     if (toCurrencySelect) {
         toCurrencySelect.addEventListener("change", () => {
-            const rate = currentExchangeRates[toCurrencySelect.value];
-            if (rate) {
-                targetCurrency = toCurrencySelect.value;
-                if (currentRateDisplay) currentRateDisplay.textContent = rate.toFixed(4);
-                if (targetSymbolDisplay) targetSymbolDisplay.textContent = targetCurrency;
-                performConversion();
-            } else {
-                fetchExchangeRate();
-            }
+            fetchExchangeRate();
         });
     }
 
@@ -689,10 +705,7 @@ document.addEventListener("DOMContentLoaded", () => {
         dashboardModal.style.display = "none";
         converterModal.style.display = "flex";
 
-        // Always fetch immediately and start live polling every 5 seconds
         fetchExchangeRate();
-        if (liveUpdateInterval) clearInterval(liveUpdateInterval);
-        liveUpdateInterval = setInterval(fetchExchangeRate, 5000);
     });
 
     openEventsBtn.addEventListener("click", () => {
@@ -712,13 +725,9 @@ document.addEventListener("DOMContentLoaded", () => {
 
     closeConverterBtn.addEventListener("click", () => {
         converterModal.style.display = "none";
+        exchangeRateRequestId++;
         if (converterAmountInput) converterAmountInput.value = "";
         if (converterResultDisplay) converterResultDisplay.textContent = "0.00";
-
-        if (liveUpdateInterval) {
-            clearInterval(liveUpdateInterval);
-            liveUpdateInterval = null;
-        }
     });
 
     // Pricing options selection
